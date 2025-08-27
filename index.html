@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Nedräkning till Lesfgoo</title>
+  <style>
+    :root {
+      --bg: #0b1220;
+      --fg: #e8eefc;
+      --muted: #9fb0d6;
+      --accent: #6aa9ff;
+      --card: #121a2c;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      height: 100%;
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Apple Color Emoji", "Segoe UI Emoji";
+      background: radial-gradient(1200px 1200px at 80% -10%, #1b2a4b, var(--bg));
+      color: var(--fg);
+    }
+    .wrap { min-height: 100%; display: grid; place-items: center; padding: 24px; }
+    .card {
+      width: min(860px, 94vw);
+      background: linear-gradient(180deg, rgba(255,255,255,0.04), rgba(255,255,255,0.01));
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 16px;
+      padding: 28px;
+      box-shadow: 0 10px 40px rgba(0,0,0,0.45);
+      backdrop-filter: blur(4px);
+    }
+    h1 { margin: 0 0 8px 0; font-size: clamp(28px, 4vw, 40px); letter-spacing: 0.25px; }
+    p.lead { margin: 0 0 18px 0; color: var(--muted); font-size: clamp(14px, 2.2vw, 16px); }
+    .row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin: 18px 0 10px 0; }
+    .tile {
+      background: var(--card);
+      border: 1px solid rgba(255,255,255,0.07);
+      border-radius: 12px;
+      padding: 20px 14px;
+      text-align: center;
+    }
+    .num { font-variant-numeric: tabular-nums; font-weight: 700; font-size: clamp(34px, 7vw, 60px); line-height: 1; }
+    .lbl { margin-top: 8px; font-size: clamp(12px, 2.2vw, 14px); color: var(--muted); letter-spacing: 0.4px; text-transform: uppercase; }
+    .meta { margin-top: 16px; color: var(--muted); font-size: 14px; }
+    .tag { display: inline-block; padding: 4px 10px; border-radius: 999px; background: rgba(106,169,255,0.1); border: 1px solid rgba(106,169,255,0.25); color: var(--accent); font-weight: 600; letter-spacing: 0.3px; font-size: 12px; }
+    .controls { margin-top: 16px; display: grid; grid-template-columns: 1fr 1fr 1fr auto; gap: 10px; align-items: end; }
+    .controls label { color: var(--muted); font-size: 13px; display:block; margin-bottom: 6px;}
+    .controls input, .controls button {
+      background: var(--card);
+      border: 1px solid rgba(255,255,255,0.12);
+      color: var(--fg);
+      padding: 10px 10px;
+      border-radius: 8px;
+      outline: none;
+      width: 100%;
+    }
+    .controls button {
+      background: var(--accent);
+      color: #061023;
+      border: none;
+      font-weight: 700;
+      cursor: pointer;
+      padding: 10px 14px;
+      width: auto;
+    }
+    footer { margin-top: 14px; font-size: 12px; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <h1 id="heading">Nedräkning till Lesfgoo</h1>
+      <p class="lead">
+        Räknar ner till <span class="tag" id="eventTag">Lesfgoo</span>: <span id="friendly"></span>
+      </p>
+
+      <div class="row" role="timer" aria-live="polite">
+        <div class="tile"><div id="days" class="num">–</div><div class="lbl">dagar</div></div>
+        <div class="tile"><div id="hours" class="num">–</div><div class="lbl">timmar</div></div>
+        <div class="tile"><div id="minutes" class="num">–</div><div class="lbl">minuter</div></div>
+        <div class="tile"><div id="seconds" class="num">–</div><div class="lbl">sekunder</div></div>
+      </div>
+
+      <div class="meta" id="targetText">Mål: –</div>
+
+      <div class="controls">
+        <div>
+          <label for="eventName">Namn på händelse</label>
+          <input id="eventName" type="text" value="Lesfgoo" />
+        </div>
+        <div>
+          <label for="date">Datum</label>
+          <input id="date" type="date" />
+        </div>
+        <div>
+          <label for="time">Tid</label>
+          <input id="time" type="time" step="1" />
+        </div>
+        <button id="apply">Uppdatera</button>
+      </div>
+
+      <footer>Tips: Låt sidan vara öppen så ser du sekunderna ticka ner i realtid.</footer>
+    </div>
+  </div>
+
+  <script>
+    function pad2(n) { return String(n).padStart(2, '0'); }
+    function toDateInputValue(d) {
+      return d.getFullYear() + '-' + pad2(d.getMonth()+1) + '-' + pad2(d.getDate());
+    }
+    function toTimeInputValue(d) {
+      return pad2(d.getHours()) + ':' + pad2(d.getMinutes()) + ':' + pad2(d.getSeconds());
+    }
+    function getNextFridayAt(h=17, m=0, s=0) {
+      const now = new Date();
+      const target = new Date(now);
+      const day = now.getDay(); // 0=Sun ... 5=Fri
+      const daysAhead = (5 - day + 7) % 7;
+      target.setDate(now.getDate() + daysAhead);
+      target.setHours(h, m, s, 0);
+      if (target <= now) target.setDate(target.getDate() + 7);
+      return target;
+    }
+    // Initial defaults
+    let target = getNextFridayAt(17, 0, 0);
+
+    // Prefill controls
+    document.addEventListener('DOMContentLoaded', () => {
+      const dateEl = document.getElementById('date');
+      const timeEl = document.getElementById('time');
+      dateEl.value = toDateInputValue(target);
+      timeEl.value = toTimeInputValue(target);
+      updateTexts();
+      tick();
+      setInterval(tick, 250);
+    });
+
+    const elDays = document.getElementById('days');
+    const elHours = document.getElementById('hours');
+    const elMinutes = document.getElementById('minutes');
+    const elSeconds = document.getElementById('seconds');
+    const elTargetText = document.getElementById('targetText');
+    const elFriendly = document.getElementById('friendly');
+    const elEventTag = document.getElementById('eventTag');
+    const elHeading = document.getElementById('heading');
+
+    function updateTexts() {
+      const opts = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric',
+                     hour: '2-digit', minute: '2-digit', second: '2-digit' };
+      elTargetText.textContent = 'Mål: ' + target.toLocaleString('sv-SE', opts) +
+        ' (' + Intl.DateTimeFormat().resolvedOptions().timeZone + ')';
+      elFriendly.textContent = target.toLocaleString('sv-SE', opts);
+    }
+
+    function tick() {
+      const now = new Date();
+      const ms = Math.max(0, target - now);
+      const totalSeconds = Math.floor(ms / 1000);
+      const days = Math.floor(totalSeconds / (24 * 3600));
+      const hours = Math.floor((totalSeconds % (24 * 3600)) / 3600);
+      const minutes = Math.floor((totalSeconds % 3600) / 60);
+      const seconds = totalSeconds % 60;
+
+      elDays.textContent = days;
+      elHours.textContent = pad2(hours);
+      elMinutes.textContent = pad2(minutes);
+      elSeconds.textContent = pad2(seconds);
+    }
+
+    document.getElementById('apply').addEventListener('click', () => {
+      const dateStr = document.getElementById('date').value;
+      const timeStr = document.getElementById('time').value || '17:00:00';
+      const [hh, mm, ss] = timeStr.split(':').map(v => parseInt(v || '0', 10));
+      if (dateStr) {
+        const [y, m, d] = dateStr.split('-').map(n => parseInt(n, 10));
+        target = new Date();
+        target.setFullYear(y, m - 1, d);
+        target.setHours(hh, mm || 0, ss || 0, 0);
+      } else {
+        target = getNextFridayAt(hh, mm || 0, ss || 0);
+      }
+      const name = (document.getElementById('eventName').value || 'Händelsen').trim();
+      elEventTag.textContent = name;
+      elHeading.textContent = 'Nedräkning till ' + name;
+      updateTexts();
+      tick();
+    });
+  </script>
+</body>
+</html>
